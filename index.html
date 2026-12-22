@@ -10,12 +10,14 @@
 <style>
   body { font-family: 'Malgun Gothic', sans-serif; max-width: 650px; margin: 20px auto; padding: 0 15px; background: #f8f9fa; }
   h2 { color: #222; border-bottom: 2px solid #0066cc; padding-bottom: 8px; }
+  .folder-btn { display: block; width: 100%; text-align: left; padding: 14px; margin: 8px 0; background: #fff; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
+  .folder-btn:hover { background: #eef5ff; border-color: #0066cc; }
   .track-list { margin-top: 15px; }
   .track-item { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 12px 14px; margin: 6px 0; border-radius: 6px; border: 1px solid #e0e0e0; cursor: pointer; }
-  .track-item:hover { background: #eef5ff; border-color: #0066cc; }
   .track-item.active { background: #0066cc; color: #fff; font-weight: bold; }
   .player-box { position: sticky; top: 0; background: #fff; padding: 12px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 15px; z-index: 10; }
   audio { width: 100%; margin-top: 8px; }
+  .back-btn { background: #555; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; margin-bottom: 10px; }
 </style>
 </head>
 <body>
@@ -44,17 +46,48 @@ audio.addEventListener("ended", () => {
   }
 });
 
-async function loadTracks() {
-  document.getElementById("content").innerHTML = "음원 불러오는 중...";
+async function loadFolders() {
+  document.getElementById("playerBox").style.display = "none";
+  document.getElementById("title").innerText = `${REPO} Unit 선택`;
   
   try {
     const res = await fetch(API_BASE);
     const items = await res.json();
+    const folders = items.filter(item => item.type === "dir");
     
-    // 루트 경로에서 .mp3 파일만 필터링
-    currentTracks = items.filter(item => item.type === "file" && item.name.toLowerCase().endsWith(".mp3"));
+    // 폴더 이름에서 첫 번째로 나오는 숫자만 정확하게 추출하여 오름차순 정렬합니다.
+    folders.sort((a, b) => {
+      const matchA = a.name.match(/(\d+)/);
+      const matchB = b.name.match(/(\d+)/);
+      const numA = matchA ? parseInt(matchA[1]) : 0;
+      const numB = matchB ? parseInt(matchB[1]) : 0;
+      
+      if (numA !== numB) return numA - numB;
+      return a.name.localeCompare(b.name);
+    });
     
-    // 파일 이름에서 첫 번째로 나오는 숫자를 기준으로 오름차순 정렬
+    let html = "";
+    folders.forEach(f => {
+      const safePath = encodeURIComponent(f.path);
+      const safeName = f.name.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      html += `<button class="folder-btn" onclick="loadTracks('${safePath}', '${safeName}')">📁 ${f.name}</button>`;
+    });
+    document.getElementById("content").innerHTML = html || "폴더가 없습니다.";
+  } catch (err) {
+    document.getElementById("content").innerHTML = "데이터를 불러오는 중 오류가 발생했습니다.";
+  }
+}
+
+async function loadTracks(encodedPath, folderName) {
+  document.getElementById("title").innerText = folderName;
+  document.getElementById("content").innerHTML = "음원 불러오는 중...";
+  
+  try {
+    const res = await fetch(`${API_BASE}/${encodedPath}`);
+    const items = await res.json();
+    currentTracks = items.filter(item => item.name.toLowerCase().endsWith(".mp3"));
+    
+    // 트랙 파일들도 첫 번째 숫자를 기준으로 올바르게 정렬합니다.
     currentTracks.sort((a, b) => {
       const matchA = a.name.match(/(\d+)/);
       const matchB = b.name.match(/(\d+)/);
@@ -67,18 +100,12 @@ async function loadTracks() {
 
     currentIndex = -1;
 
-    if (currentTracks.length === 0) {
-      document.getElementById("content").innerHTML = "음원 파일이 없습니다.";
-      return;
-    }
-
-    let html = `<div class="track-list">`;
+    let html = `<button class="back-btn" onclick="loadFolders()">← Unit 목록으로</button><div class="track-list">`;
     currentTracks.forEach((t, idx) => {
       const safeTrackName = t.name.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
       html += `<div class="track-item" id="track-${idx}" onclick="playTrack(${idx})"><span>🎵 ${safeTrackName}</span><span>▶</span></div>`;
     });
     html += `</div>`;
-    
     document.getElementById("content").innerHTML = html;
     document.getElementById("playerBox").style.display = "block";
   } catch (err) {
@@ -98,7 +125,10 @@ function playTrack(idx) {
   audio.play();
 }
 
-loadTracks();
+loadFolders();
 </script>
 </body>
 </html>
+```[cite: 6, 7, 9]
+
+반영 후 `[https://jonmiraen72.github.io/PV-2/](https://jonmiraen72.github.io/PV-2/)`에서 `Ctrl + F5`로 새로고침해 보세요[cite: 5, 9].
